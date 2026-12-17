@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Invisible AIR</title>
+<meta name="description" content="Mumbai air quality from 2023 to 2025, one particle per day."/>
+<meta name="theme-color" content="#0C0F14"/>
+<!-- Link previews (chat apps, social) -->
+<meta property="og:type" content="website"/>
+<meta property="og:title" content="Invisible AIR"/>
+<meta property="og:description" content="Mumbai air quality from 2023 to 2025, one particle per day."/>
+<meta name="twitter:card" content="summary"/>
+<!-- Tab icon: one day's particle on the night sky -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230C0F14'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23E7ECEF' stroke-opacity='.35' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23E7ECEF'/%3E%3C/svg%3E"/>
+<!-- Day / Night: apply the saved theme before first paint (no flash) -->
+<script>try{if(localStorage.getItem('ia-theme')==='day')document.documentElement.dataset.theme='day';}catch(e){}</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet"/>
+
+<!-- Leaflet (map) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<!-- Invisible AIR styles -->
+<link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     LOCATION SELECT SCREEN
+══════════════════════════════════════════════════════════════════ -->
+<!-- ══════════════════════════════════════════════════════════════════
+     OPENING SCREEN (presentation only — leads into locality selection)
+══════════════════════════════════════════════════════════════════ -->
+<div id="intro-screen" role="button" tabindex="0" aria-label="Invisible AIR. Click or press Enter to explore your locality">
+  <canvas id="intro-canvas" aria-hidden="true"></canvas>
+  <main class="intro-content">
+    <h1 class="intro-wordmark" id="intro-title"><span class="iw-a">Invisible</span> <span class="iw-b">AIR</span></h1>
+  </main>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     RIGHT NOW — live estimate (between the opening and the historical data)
+══════════════════════════════════════════════════════════════════ -->
+<section id="lv-screen" class="lv-hidden" aria-labelledby="lv-title">
+  <canvas id="lv-canvas" aria-hidden="true"></canvas>
+  <header class="lv-top">
+    <span class="lv-brand">Invisible <span>AIR</span></span>
+    <span class="lv-pill"><span class="lv-pulse" aria-hidden="true"></span>Live estimate</span>
+  </header>
+  <main class="lv-main">
+    <p class="lv-eyebrow" id="lv-title">Right now in Mindspace, Malad West</p>
+    <div class="lv-reading" aria-live="polite">
+      <div class="lv-value"><span id="lv-aqi">—</span><span class="lv-unit">AQI</span></div>
+      <div class="lv-cat" id="lv-cat"><span class="lv-cat-dot" id="lv-cat-dot"></span><span id="lv-cat-text">Reading the air…</span></div>
+    </div>
+    <dl class="lv-metrics">
+      <div><dt>PM2.5 now</dt><dd><span id="lv-pm25">—</span> <small>µg/m³</small></dd></div>
+      <div><dt>PM10 now</dt><dd><span id="lv-pm10">—</span> <small>µg/m³</small></dd></div>
+      <div><dt>Updated</dt><dd id="lv-time">—</dd></div>
+    </dl>
+    <button class="lv-cta" id="lv-cta" type="button">
+      See three years of history
+    </button>
+    <p class="lv-hist">Daily readings from 2023 to 2025, Mindspace station</p>
+  </main>
+  <footer class="lv-foot">
+    <span>Historical AQI from CPCB, wind from Meteoblue.</span>
+    <span>The live figure estimates India's AQI from 24-hour PM2.5 and PM10 in the Open-Meteo air-quality model (Copernicus CAMS). It is not an official CPCB reading.</span>
+  </footer>
+</section>
+
+<div id="loc-screen" class="hidden">
+
+  <div class="loc-shell">
+
+    <!-- LEFT: MAP -->
+    <div class="loc-map-col">
+      <div id="loc-map"></div>
+      <div class="loc-map-overlay"><span class="dot"></span><span id="loc-map-label">Mindspace, Malad West</span></div>
+      <span class="mini-map-credit loc-map-credit">© Esri</span>
+    </div>
+
+    <!-- RIGHT: CONTENT -->
+    <div class="loc-content-col">
+      <h1 class="loc-title">Choose a locality</h1>
+      <div class="loc-sub">See how its air changed through the seasons, day by day, from 2023 to 2025.</div>
+      <div class="loc-source">Readings come from the Mindspace station in Malad West. AQI from CPCB, wind from Meteoblue.</div>
+      <div class="loc-grid" id="loc-grid"></div>
+      <!-- confirm row removed; selection is immediate on card click -->
+    </div>
+
+  </div><!-- /loc-shell -->
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     MAIN DASHBOARD — Scope → Stage → Readout
+     Scope   (left)   : the two axes that decide which days the ring shows
+                        — season (a filter on every number) and year(s).
+     Stage   (centre) : the ring, with a live status line and an explicit
+                        freeze / resume control (inspect mode).
+     Readout (right)  : what the ring means — search answer, days by AQI,
+                        the season record, comparison, then context.
+══════════════════════════════════════════════════════════════════ -->
+<div id="dashboard">
+
+  <!-- TOPBAR: identity · place · jump-to -->
+  <div id="topbar">
+    <button class="tb-brand" id="tb-brand" type="button" aria-label="Invisible AIR — back to the opening screen">Invisible <span>AIR</span></button>
+    <div class="tb-sep"></div>
+    <div class="tb-loc">
+      <div class="tb-loc-dot"></div>
+      <span id="tb-loc-name">Mindspace, Malad West</span>
+      <span class="tb-loc-city">Mumbai</span>
+      <button class="tb-back-btn" id="back-btn" aria-label="Back to localities">Change</button>
+    </div>
+
+    <div class="tb-right">
+      <!-- JUMP-TO SEARCH -->
+      <div class="tb-search-wrap">
+        <div class="tb-search" id="tb-search">
+          <span class="tb-search-icon" id="tb-search-icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/>
+            </svg>
+          </span>
+          <input type="text" id="tb-search-input" placeholder="Jump to a date, month or festival — try “Diwali 2024”" autocomplete="off" aria-label="Jump to a date, month, season or festival"/>
+          <kbd class="tb-kbd" aria-hidden="true">/</kbd>
+          <button class="tb-search-clear" id="tb-search-clear" aria-label="Clear search">×</button>
+        </div>
+        <div class="tb-search-result" id="tb-search-result"></div>
+      </div>
+      <div class="seg seg-theme" role="group" aria-label="Theme">
+        <button type="button" class="seg-btn" data-theme-set="night" aria-pressed="true"><i class="seg-ico ico-moon" aria-hidden="true"></i>Night</button>
+        <button type="button" class="seg-btn" data-theme-set="day" aria-pressed="false"><i class="seg-ico ico-sun" aria-hidden="true"></i>Day</button>
+      </div>
+      <div class="tb-year-pill">2023–2025</div>
+    </div>
+  </div>
+
+  <!-- PENDING-LOCALITY NOTICE (shown when a locality without its own data is open) -->
+  <div class="loc-notice" id="loc-notice" role="status" hidden>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg>
+    <span><b id="loc-notice-name">Bandra</b> data is coming soon. You're currently viewing <b>Mindspace, Malad West</b> station data (2023–2025).</span>
+  </div>
+
+  <!-- MAIN ROW -->
+  <div id="main-row">
+
+    <!-- ── SCOPE ─────────────────────────────────────────────── -->
+    <nav id="scope-rail" aria-label="What the circle shows">
+      <section class="sc-group">
+        <h2 class="sc-step"><span>01</span>Season</h2>
+        <div class="tb-seasons" role="group" aria-label="Season">
+          <button class="s-btn active" data-season="all"><span class="s-name">All year</span><span class="s-months">Jan–Dec</span></button>
+          <button class="s-btn" data-season="winter"><span class="s-name">Winter</span><span class="s-months">Dec–Feb</span></button>
+          <button class="s-btn" data-season="preSummer"><span class="s-name">Pre-summer</span><span class="s-months">Mar–Apr</span></button>
+          <button class="s-btn" data-season="summer"><span class="s-name">Summer</span><span class="s-months">May–Jun</span></button>
+          <button class="s-btn" data-season="monsoon"><span class="s-name">Monsoon</span><span class="s-months">Jul–Sep</span></button>
+          <button class="s-btn" data-season="postMonsoon"><span class="s-name">Post-monsoon</span><span class="s-months">Oct–Nov</span></button>
+        </div>
+      </section>
+
+      <section class="sc-group">
+        <h2 class="sc-step"><span>02</span>Year</h2>
+        <div class="viz-controls">
+          <div class="yr-nav" role="group" aria-label="Year">
+            <button class="yr-arrow" id="yr-prev" type="button" aria-label="Previous year">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span class="yr-current" id="yr-current" aria-live="polite">2025</span>
+            <button class="yr-arrow" id="yr-next" type="button" aria-label="Next year">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+          <div class="vc-years" id="vc-years" role="group" aria-label="Years to compare" hidden>
+            <span class="vc-hint" aria-hidden="true">Years on the circle</span>
+            <button class="vc-chip" type="button" data-year="2023" aria-pressed="false">2023</button>
+            <button class="vc-chip" type="button" data-year="2024" aria-pressed="false">2024</button>
+            <button class="vc-chip" type="button" data-year="2025" aria-pressed="true">2025</button>
+          </div>
+          <button class="vc-toggle" id="vc-toggle" type="button" aria-pressed="false">Compare years</button>
+        </div>
+      </section>
+
+      <section class="sc-group sc-how">
+        <h2 class="sc-step"><span>03</span>Inspect</h2>
+        <p class="sc-note">Freeze the circle, then point at a dot to read that day's AQI and wind.</p>
+      </section>
+    </nav>
+
+    <!-- ── STAGE ─────────────────────────────────────────────── -->
+    <div id="viz-wrap">
+      <div class="stage-head" id="stage-head">
+        <div class="sh-status" aria-live="polite">
+          <span class="sh-season" id="sh-season">All year</span>
+          <span class="sh-years" id="sh-years">2025</span>
+          <span class="sh-mode" id="sh-mode"><i aria-hidden="true"></i><span>Drifting with the wind</span></span>
+        </div>
+        <div class="sh-actions">
+          <div class="seg" role="group" aria-label="Layout">
+            <button type="button" class="seg-btn is-on" data-layout="ring" aria-pressed="true"><i class="seg-ico ico-ring" aria-hidden="true"></i>Ring</button>
+            <button type="button" class="seg-btn" data-layout="calendar" aria-pressed="false"><i class="seg-ico ico-cal" aria-hidden="true"></i>Calendar</button>
+            <button type="button" class="seg-btn" data-layout="map" aria-pressed="false"><i class="seg-ico ico-map" aria-hidden="true"></i>Map</button>
+          </div>
+          <button class="sh-freeze" id="sh-freeze" type="button" aria-pressed="false">
+            <span class="sh-freeze-ico" aria-hidden="true"></span><span class="sh-freeze-txt">Freeze to inspect</span>
+          </button>
+        </div>
+      </div>
+      <!-- Map view: step or play through the months -->
+      <div class="map-bar" id="map-bar" role="group" aria-label="Month on the map" hidden>
+        <button class="map-play" id="map-play" type="button" aria-pressed="false" aria-label="Play the months"><span class="map-play-ico" aria-hidden="true"></span><span class="map-play-txt">Play</span></button>
+        <div class="map-step">
+          <button class="yr-arrow" id="map-prev" type="button" aria-label="Previous month">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <span class="map-month" id="map-month" aria-live="polite">—</span>
+          <button class="yr-arrow" id="map-next" type="button" aria-label="Next month">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+        <p class="map-meta" id="map-meta"></p>
+      </div>
+      <!-- Month context for the season (kept for the season logic) -->
+      <div id="hint-bar">All Months: Jan · Feb · Mar · Apr · May · Jun · Jul · Aug · Sep · Oct · Nov · Dec</div>
+
+      <!-- Legend: placed in the readout panel by script -->
+      <aside class="viz-legend" id="viz-legend" aria-label="Days by AQI on the circle" hidden>
+        <p class="lg-eyebrow">How to read</p>
+        <ul class="lg-keys">
+          <li><span class="lg-dot" aria-hidden="true"></span>Each dot is one day</li>
+          <li><span class="lg-ico" aria-hidden="true">◐</span>Colour shows that day's AQI</li>
+          <li class="lg-rings"><span class="lg-ico" aria-hidden="true">◎</span><span>Distance from centre: cleaner days sit inside the <b>50</b> ring, 51–100 between the rings, worse days outside <b>100</b></span></li>
+          <li class="lg-cal" hidden><span class="lg-ico" aria-hidden="true">▦</span><span>Calendar: each dot sits on its date, weeks run Monday to Sunday</span></li>
+          <li class="lg-map" hidden><span class="lg-ico" aria-hidden="true">⌖</span><span>Map: one month's days drift across the map with each day's wind. All readings come from the Malad station, so a dot's spot is not where it was measured</span></li>
+          <li><span class="lg-ico" aria-hidden="true">~</span>Drift speed follows the wind</li>
+        </ul>
+        <p class="lg-eyebrow lg-gap">Days by AQI <span id="lg-scope"></span></p>
+        <ol class="lg-cats" id="lg-cats"></ol>
+        <p class="lg-total" id="lg-total"></p>
+      </aside>
+
+      <div id="tooltip">
+        <div class="tt-aqi" id="tt-aqi-val">—</div>
+        <div class="tt-label" id="tt-date-val">—</div>
+        <div class="tt-wind" id="tt-wind-val" style="display:none;">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+          <span id="tt-wind-speed">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── READOUT ───────────────────────────────────────────── -->
+    <div id="dash-panel">
+
+      <!-- Search answer (slides in at the top when a jump-to is active) -->
+      <div class="panel-search-result" id="panel-search-result" aria-live="polite"></div>
+
+      <!-- Comparison report (compare mode only; filled by script) -->
+      <section class="cmp-report" id="cmp-report" aria-live="polite" hidden></section>
+
+      <!-- (Legend "Days by AQI" is inserted here by script) -->
+
+      <!-- SEASON RECORD — season-wide, across all three years -->
+      <section id="insights-bar" aria-labelledby="ins-head">
+        <div class="ins-head">
+          <h2 class="card-title" id="ins-head">Season record</h2>
+          <span class="ins-scope">All 3 years</span>
+        </div>
+        <div class="ins-block">
+          <div class="ins-label">Highest AQI
+            <button class="ins-info" type="button" aria-label="About highest AQI" aria-describedby="tip-high" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.6" r="0.7" fill="currentColor"/></svg></button>
+            <span class="ins-tip" role="tooltip" id="tip-high"><b>The most polluted day.</b> The single highest daily AQI in the selected season, across all three years (2023–2025). The date below shows when it happened.</span>
+          </div>
+          <div class="ins-value" id="ins-high">—</div>
+          <div class="ins-meter" data-for="ins-high" aria-hidden="true"><span class="ins-mark"></span></div>
+          <div class="ins-sub" id="ins-high-date">–</div>
+        </div>
+        <div class="ins-block">
+          <div class="ins-label">Lowest AQI
+            <button class="ins-info" type="button" aria-label="About lowest AQI" aria-describedby="tip-low" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.6" r="0.7" fill="currentColor"/></svg></button>
+            <span class="ins-tip" role="tooltip" id="tip-low"><b>The cleanest day.</b> The single lowest daily AQI in the selected season, across all three years (2023–2025). The date below shows when it happened.</span>
+          </div>
+          <div class="ins-value" id="ins-low">—</div>
+          <div class="ins-meter" data-for="ins-low" aria-hidden="true"><span class="ins-mark"></span></div>
+          <div class="ins-sub" id="ins-low-date">–</div>
+        </div>
+        <div class="ins-block">
+          <div class="ins-label">Seasonal average
+            <button class="ins-info" type="button" aria-label="About seasonal average" aria-describedby="tip-avg" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.6" r="0.7" fill="currentColor"/></svg></button>
+            <span class="ins-tip" role="tooltip" id="tip-avg"><b>A typical day.</b> The average of every daily AQI reading in the selected season, across 2023–2025. Days with no reading are left out. The strip shows where it falls on the 0–500 scale.</span>
+          </div>
+          <div class="ins-value" id="ins-avg">—</div>
+          <div class="ins-meter" data-for="ins-avg" aria-hidden="true"><span class="ins-mark"></span></div>
+          <div class="ins-sub" id="ins-avg-lbl">All Years</div>
+        </div>
+        <p class="ins-caption" id="ins-caption">
+          "Air made visible — pollution expressed through motion and atmosphere."
+        </p>
+      </section>
+
+      <!-- NEWS: what was happening in this season -->
+      <div class="news-card" id="news-card">
+        <div class="news-know">In the news</div>
+        <div class="news-headline" id="news-headline">Festive season turns hazardous as Mumbai records worst air quality of 2025</div>
+        <span class="news-source" id="news-source">The Hindu</span>
+        <a class="news-link" id="news-link" href="#" target="_blank" rel="noopener">Read the full article ↗</a>
+      </div>
+
+      <!-- AQI LEGEND (superseded by "Days by AQI"; kept hidden) -->
+      <div class="legend-card">
+        <div class="card-title">AQI scale</div>
+        <p class="leg-source">AQI from <b>CPCB</b>, wind speed from <b>Meteoblue</b>.</p>
+      </div>
+
+      <!-- DATA STATION -->
+      <div class="map-card" id="map-card">
+        <div class="card-title">Data station</div>
+        <div class="mini-map-wrap">
+          <div class="mini-map" id="mini-map" role="img" aria-label="Map of the Mindspace, Malad West monitoring station in Mumbai"></div>
+          <span class="mini-map-credit">© Esri</span>
+        </div>
+        <div class="map-meta">
+          <span class="map-name">Mindspace, Malad West</span>
+          <span class="map-coords" id="mini-map-coords">19.175° N · 72.837° E</span>
+        </div>
+        <p class="map-source">AQI from CPCB · wind from Meteoblue</p>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<script src="js/script.js"></script>
+</body>
+</html>

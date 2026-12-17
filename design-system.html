@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invisible AIR — Night Air design system</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#0C0F14; --well:#07090D; --surface-1:#11151C; --surface-2:#181D26;
+    --text-1:#E7ECEF; --text-2:rgba(231,236,239,.72); --text-3:rgba(231,236,239,.50);
+    --border-1:rgba(231,236,239,.12); --border-2:rgba(231,236,239,.065);
+    --font-display:'Newsreader',Georgia,serif;
+    --font-body:'Geist',system-ui,sans-serif;
+    --font-data:'Geist Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text-1);font:400 15px/1.55 var(--font-body);-webkit-font-smoothing:antialiased}
+  main{max-width:1080px;margin:0 auto;padding:64px 32px 96px}
+  .label{font:500 10.5px/1.3 var(--font-data);letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+  h1{font:400 96px/.95 var(--font-display);letter-spacing:-.02em;margin:12px 0 16px}
+  h1 i{font-style:italic}
+  .lede{color:var(--text-2);max-width:620px}
+  section{margin-top:72px;padding-top:24px;border-top:1px solid var(--border-1)}
+  h2{font:400 34px/1.05 var(--font-display);letter-spacing:-.02em;margin:8px 0 8px}
+  .note{color:var(--text-2);max-width:680px;margin-bottom:24px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+  .sw{border:1px solid var(--border-1);border-radius:4px;overflow:hidden;background:var(--surface-1)}
+  .chip{height:96px;border-bottom:1px solid var(--border-2)}
+  .meta{padding:12px}
+  .meta b{display:block;font:500 13px/1.3 var(--font-data);color:var(--text-1)}
+  .meta code{font:400 12px/1.5 var(--font-data);color:var(--text-2)}
+  .meta p{font-size:13px;line-height:1.4;color:var(--text-3);margin-top:6px}
+  .warn{color:#FFE020}
+  .type-row{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:baseline;padding:20px 0;border-bottom:1px solid var(--border-2)}
+  .type-row .spec{font:400 12px/1.5 var(--font-data);color:var(--text-3)}
+  .type-row .spec b{display:block;font-weight:500;color:var(--text-1);font-size:13px}
+  .fam{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:32px}
+  .fam div{background:var(--surface-1);border:1px solid var(--border-1);border-radius:4px;padding:20px}
+  .fam .big{font-size:56px;line-height:1;margin:12px 0}
+  .aqi-bar{display:flex;height:40px;border-radius:2px;overflow:hidden;margin-bottom:24px}
+  .aqi-bar span{flex:1}
+</style>
+</head>
+<body>
+<main>
+  <div class="label">Design system · v3 · Night Air</div>
+  <h1>Invisible <i>AIR</i></h1>
+  <p class="lede">The interface is the dark sky the particles drift through, so it has no hue of its own. The only colour on screen is data: each dot is one day, its colour is that day's AQI.</p>
+
+  <section>
+    <div class="label">01 Colour</div>
+    <h2>The sky (interface)</h2>
+    <p class="note">Selection, focus and “on” states use mist, never a hue, so no state can be mistaken for an AQI category.</p>
+    <div class="grid" id="sky"></div>
+  </section>
+
+  <section>
+    <div class="label">02 Colour</div>
+    <h2>Air quality (CPCB): the only hues</h2>
+    <p class="note">Used for data only: dots, marks and category chips. Never for buttons, links or errors.</p>
+    <div class="aqi-bar" id="aqibar"></div>
+    <div class="grid" id="aqi"></div>
+  </section>
+
+  <section>
+    <div class="label">03 Colour</div>
+    <h2>Weather overlays (canvas only)</h2>
+    <p class="note">Low-opacity seasonal particles drawn over the stage.</p>
+    <div class="grid" id="weather"></div>
+  </section>
+
+  <section>
+    <div class="label">04 Type</div>
+    <h2>Three families</h2>
+    <p class="note">Weights 400, 500 and 600 only. Numbers always use tabular figures.</p>
+    <div class="fam">
+      <div><div class="label">Display · big moments</div><div class="big" style="font-family:var(--font-display);font-weight:500">Aa <i>Air</i></div><b>Newsreader</b></div>
+      <div><div class="label">Body · UI and prose</div><div class="big" style="font-family:var(--font-body)">Aa</div><b>Geist</b></div>
+      <div><div class="label">Data · readings, labels</div><div class="big" style="font-family:var(--font-data)">142</div><b>Geist Mono</b></div>
+    </div>
+    <div id="types"></div>
+  </section>
+</main>
+<script>
+  const sky = [
+    ['bg','#0C0F14','Primary ground on every screen.'],
+    ['well','#07090D','Inside the ring, behind canvas labels.'],
+    ['surface-1','#11151C','Panels: Scope rail, Readout.'],
+    ['surface-2','#181D26','Popovers and tooltips.'],
+    ['text-1 / accent','#E7ECEF','Mist: primary text, selection and focus. 16.1:1 on bg.'],
+    ['text-2','rgba(231,236,239,0.72)','Secondary text.'],
+    ['text-3','rgba(231,236,239,0.50)','Units and hints, ≈5.6:1. The faintest text.'],
+    ['accent-hover','#FFFFFF','Hover on a mist fill.'],
+    ['on-accent','#0C0F14','Text on a mist fill.'],
+    ['accent-tint','rgba(231,236,239,0.06)','Hover and selected rows.'],
+    ['accent-line','rgba(231,236,239,0.40)','Outline of an active control.'],
+    ['border-1','rgba(231,236,239,0.12)','Hairline rules, control borders.'],
+    ['border-2','rgba(231,236,239,0.065)','Fainter dividers inside panels.']
+  ];
+  const aqi = [
+    ['aqi-good','#50C850','AQI 0–50 · 8.9:1 on bg.'],
+    ['aqi-satisfactory','#ABEA74','AQI 51–100 · 13.5:1.'],
+    ['aqi-moderate','#FFE020','AQI 101–200 · 14.6:1.'],
+    ['aqi-poor','#FF9620','AQI 201–300 · 8.8:1.'],
+    ['aqi-very-poor','#DC3232','AQI 301–400 · 4.2:1 ⚠ marks only, no small text.'],
+    ['aqi-severe','#8A0000','AQI 401+ · 1.9:1 ⚠ never as text; add a hairline or label.']
+  ];
+  const weather = [
+    ['weather-snow','#E7ECEF','Winter: snowflakes.'],
+    ['weather-rain','#A9BBCB','Monsoon: rain.'],
+    ['weather-dust','#D6C8AC','Pre-summer: dust haze.'],
+    ['weather-sun','#FFF0D6','Summer: sun glow.'],
+    ['weather-haze','#C4C0B8','Post-monsoon: smoke motes.'],
+    ['particle-cool','#96A6B8','Intro ring: cool particles.']
+  ];
+  const card = ([n,v,u]) => `<div class="sw"><div class="chip" style="background:${v}"></div><div class="meta"><b>${n}</b><code>${v}</code><p>${u.replace('⚠','<span class="warn">⚠</span>')}</p></div></div>`;
+  document.getElementById('sky').innerHTML = sky.map(card).join('');
+  document.getElementById('aqi').innerHTML = aqi.map(card).join('');
+  document.getElementById('weather').innerHTML = weather.map(card).join('');
+  document.getElementById('aqibar').innerHTML = aqi.map(a => `<span style="background:${a[1]}"></span>`).join('');
+
+  const D='var(--font-display)', B='var(--font-body)', M='var(--font-data)';
+  const types = [
+    ['wordmark','Newsreader · 184px fluid · 500',D,'96px',500,'-0.04em','Invisible <i>AIR</i>'],
+    ['display','Newsreader · 44px · 500',D,'44px',500,'-0.02em','Winter, 2023'],
+    ['h1','Newsreader · 34px · 500',D,'34px',500,'-0.035em','Where are you breathing?'],
+    ['h2','Newsreader · 28px · 500',D,'28px',500,'-0.02em','Season record'],
+    ['h3','Newsreader · 20px · 500',D,'20px',500,'-0.01em','Delhi · Anand Vihar'],
+    ['body','Geist · 15px / 1.55',B,'15px',400,'0','Each dot is one day. Its colour is that day\'s air.'],
+    ['body-strong','Geist · 15px · 600',B,'15px',600,'0','Freeze'],
+    ['small','Geist · 13px',B,'13px',400,'0','PM2.5 · Wind'],
+    ['live-figure','Newsreader · 280px fluid · 500',D,'120px',500,'-0.045em','312'],
+    ['readout','Geist Mono · 20px · 600',M,'20px',600,'0','142 µg/m³'],
+    ['data','Geist Mono · 14px · 500',M,'14px',500,'0','18 Jan · 287'],
+    ['caption','Geist Mono · 11.5px',M,'11.5px',400,'0','No days match'],
+    ['label','Geist Mono · 10.5px · +0.1em · UPPER',M,'10.5px',500,'0.1em','01 SEASON']
+  ];
+  document.getElementById('types').innerHTML = types.map(([n,s,f,z,w,ls,t]) =>
+    `<div class="type-row"><div class="spec"><b>${n}</b>${s}</div><div style="font-family:${f};font-size:${z};font-weight:${w};letter-spacing:${ls};line-height:1.05;font-variant-numeric:tabular-nums">${t}</div></div>`).join('');
+</script>
+</body>
+</html>
